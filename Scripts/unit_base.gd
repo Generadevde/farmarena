@@ -174,13 +174,15 @@ func _ready():
 	if stats.entrance_rage_duration > 0:
 		apply_speed_multiplier(stats.entrance_rage_speed_mult, stats.entrance_rage_duration)
 		apply_damage_multiplier(stats.entrance_rage_damage_mult, stats.entrance_rage_duration)
+		if stats.entrance_rage_attack_speed_mult > 1.0:
+			apply_rage(1.0, 1.0, stats.entrance_rage_attack_speed_mult, stats.entrance_rage_duration)
 
 	if stats.entrance_shockwave_damage > 0:
 		_deal_area_damage(global_position, stats.entrance_shockwave_radius, stats.entrance_shockwave_damage)
 	# CHOQUE AO ENTRAR: a onda (ou o dano de chegada) também atordoa / congela / deixa lento
 	if stats.entrance_effect != UnitData.OnHitEffect.NONE:
 		var er = maxf(stats.entrance_shockwave_radius if stats.entrance_shockwave_damage > 0 else stats.arrival_damage_radius, 60.0)
-		_area_effect(global_position, er, stats.entrance_effect, stats.entrance_effect_duration, 0.4)
+		_area_effect(global_position, er, stats.entrance_effect, stats.entrance_effect_duration, stats.entrance_effect_strength)
 		if Regras.on("visual"):
 			Fx.bolt(get_parent(), position, Color(0.6, 0.85, 1.0))
 			Fx.ring(get_parent(), position, er, Color(0.6, 0.85, 1.0), 0.35)
@@ -1302,7 +1304,7 @@ func _process_combat(delta):
 
 
 func _get_move_speed() -> float:
-	var speed = stats.move_speed * speed_multiplier * module_speed_bonus * _rage_mult(_rage_speed)
+	var speed = stats.move_speed * speed_multiplier * module_speed_bonus * _rage_mult(_rage_speed) * _low_hp_mult(stats.low_hp_rage_speed_mult)
 	var sprint = false
 	if _dash_time_remaining > 0:
 		speed *= stats.dash_speed_multiplier
@@ -1509,7 +1511,7 @@ func _get_min_contact_range(body) -> float:
 # ---------- COMBATE ----------
 
 func _try_attack(delta):
-	var period = stats.attack_speed * _attack_speed_ramp_multiplier / _rage_mult(_rage_attack_speed)
+	var period = stats.attack_speed * _attack_speed_ramp_multiplier / (_rage_mult(_rage_attack_speed) * _low_hp_mult(stats.low_hp_rage_attack_speed_mult))
 	var windup = Regras.windup_time(stats)
 	if windup <= 0.0:
 		if attack_cooldown <= 0:
@@ -1883,7 +1885,7 @@ func _process_new_mechanics(delta):
 			for body in _enemies_within(stats.trap_radius):
 				body.take_damage(int(round(stats.trap_damage * _level_mult_safe())))
 				if stats.trap_effect != UnitData.OnHitEffect.NONE and is_instance_valid(body) and body.has_method("apply_on_hit_effect"):
-					body.apply_on_hit_effect(stats.trap_effect, 0.5, stats.trap_effect_duration, 1.0, 40.0, global_position)
+					body.apply_on_hit_effect(stats.trap_effect, stats.trap_effect_strength, stats.trap_effect_duration, 1.0, 40.0, global_position)
 			die()
 			return
 	# PISCA: teleporta pra perto do alvo que está longe
@@ -2714,6 +2716,13 @@ func _rage_mult(v: float) -> float:
 	return v if _rage_until > GameManager.game_time else 1.0
 
 
+## fúria de vida baixa: devolve o multiplicador só enquanto a vida está abaixo do limite
+func _low_hp_mult(m: float) -> float:
+	if m == 1.0 or stats.low_hp_rage_threshold <= 0.0 or current_hp <= 0:
+		return 1.0
+	return m if float(current_hp) / maxf(float(stats.hp), 1.0) <= stats.low_hp_rage_threshold else 1.0
+
+
 func apply_rage(damage_mult: float, speed_mult: float, attack_speed_mult: float, duration: float):
 	var now = GameManager.game_time
 	if _rage_until <= now:
@@ -2773,7 +2782,7 @@ func apply_mark(multiplier: float, duration: float):
 ## TIRO CARREGADO: zera a carga (no começo e toda vez que é atordoada/congelada/leva choque)
 func _reset_charged_shot():
 	if stats != null and stats.charged_shot:
-		attack_cooldown = stats.attack_speed * _attack_speed_ramp_multiplier / _rage_mult(_rage_attack_speed)
+		attack_cooldown = stats.attack_speed * _attack_speed_ramp_multiplier / (_rage_mult(_rage_attack_speed) * _low_hp_mult(stats.low_hp_rage_attack_speed_mult))
 		_windup_left = -1.0
 		_charge_primed = true
 
@@ -3071,6 +3080,12 @@ var _react_hidden_until := 0.0
 var _react_power := 1.0
 
 
+## força da reação em %: o que o Criador pôs, ou o padrão do efeito se ficou 0
+func _rpow(i: int, default_pct: float) -> float:
+	var p = float(_rget(i, "power"))
+	return p if p > 0.0 else default_pct
+
+
 func _rget(i: int, k: String):
 	return stats.get("r%d_%s" % [i + 1, k])
 
@@ -3122,17 +3137,18 @@ func _react_do(i: int, at: Vector2):
 					current_shield = 0)
 			Fx.ring(par, position, 22.0, Color(0.6, 0.85, 1.0), 0.35)
 		5:
-			apply_rage(1.35, 1.35, 1.35, dur)
+			var fm = 1.0 + _rpow(i, 35.0) / 100.0
+			apply_rage(fm, fm, fm, dur)
 		6:
 			for b in get_tree().get_nodes_in_group("units"):
 				if is_instance_valid(b) and b.team == team and b.has_method("apply_rage") and b.global_position.distance_to(at) <= rad:
-					b.apply_rage(1.35, 1.35, 1.35, dur)
+					b.apply_rage(1.0 + _rpow(i, 35.0) / 100.0, 1.0 + _rpow(i, 35.0) / 100.0, 1.0 + _rpow(i, 35.0) / 100.0, dur)
 			Fx.zone(par, lp, rad, Color(0.75, 0.35, 0.9), 0.6)
 		7:
 			_area_effect(at, rad, UnitData.OnHitEffect.FREEZE, dur, 1.0)
 			Fx.impact(par, lp, 7, 0, clampf(rad / 50.0, 0.6, 2.2))
 		8:
-			_area_effect(at, rad, UnitData.OnHitEffect.SLOW, dur, 0.6)
+			_area_effect(at, rad, UnitData.OnHitEffect.SLOW, dur, clampf(1.0 - _rpow(i, 40.0) / 100.0, 0.05, 1.0))
 			Fx.ring(par, lp, rad, Color(0.5, 0.8, 1.0), 0.4)
 		9:
 			_area_effect(at, rad, UnitData.OnHitEffect.STUN, dur, 1.0)
@@ -3162,7 +3178,7 @@ func _react_do(i: int, at: Vector2):
 			global_position += back * clampf(float(_rget(i, "value")), 20.0, 200.0)
 			Fx.puff(par, position, 0.6)
 		16:
-			apply_speed_multiplier(1.5, dur)
+			apply_speed_multiplier(1.0 + _rpow(i, 50.0) / 100.0, dur)
 		17:
 			_grant_gold(int(round(float(_rget(i, "value")))))
 		18:
@@ -3359,11 +3375,12 @@ func die():
 		Fx.ring(get_parent(), position, stats.death_effect_radius, Color(0.6, 0.85, 1.0), 0.5)
 	# FÚRIA AO MORRER: os aliados em volta ficam com fúria
 	if stats.death_rage_duration > 0.0:
+		var rr = stats.death_rage_radius if stats.death_rage_radius > 0.0 else stats.death_effect_radius
 		for body in get_tree().get_nodes_in_group("units"):
 			if is_instance_valid(body) and body != self and "team" in body and body.team == team and body.has_method("apply_rage") \
-					and global_position.distance_to(body.global_position) <= stats.death_effect_radius:
-				body.apply_rage(1.35, 1.35, 1.35, stats.death_rage_duration)
-		Fx.zone(get_parent(), position, stats.death_effect_radius, Color(0.75, 0.35, 0.9), stats.death_rage_duration)
+					and global_position.distance_to(body.global_position) <= rr:
+				body.apply_rage(stats.death_rage_damage_mult, stats.death_rage_speed_mult, stats.death_rage_attack_speed_mult, stats.death_rage_duration)
+		Fx.zone(get_parent(), position, rr, Color(0.75, 0.35, 0.9), stats.death_rage_duration)
 	# MALDIÇÃO: morreu amaldiçoado = nasce uma tropa pro time de quem amaldiçoou
 	if has_meta("curse"):
 		var cz: Dictionary = get_meta("curse")

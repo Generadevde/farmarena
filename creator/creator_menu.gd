@@ -1103,7 +1103,7 @@ const ABILITIES = [
 		["Regenera vida", "passive_regen", ["regen_amount", "regen_interval"], {"regen_amount": 20, "regen_interval": 1.0}],
 		["Cura ao matar", "heals_on_kill", ["heal_on_kill_amount"], {"heal_on_kill_amount": 100}],
 		["Ressuscita 1x", "can_resurrect", ["resurrect_hp_percent"], {"resurrect_hp_percent": 0.5}],
-		["Fúria com vida baixa", "low_hp_rage_threshold", ["low_hp_rage_damage_mult"], {"low_hp_rage_threshold": 0.3, "low_hp_rage_damage_mult": 1.5}],
+		["Fúria com vida baixa", "low_hp_rage_threshold", ["low_hp_rage_damage_mult", "low_hp_rage_speed_mult", "low_hp_rage_attack_speed_mult"], {"low_hp_rage_threshold": 0.3, "low_hp_rage_damage_mult": 1.5}],
 		["Vida compartilhada", "is_linked", ["link_share_percent"], {}],
 		["Imune a um efeito", "immune_to_effect", [], {"immune_to_effect": 1}],
 		["Imune a empurrão", "immune_to_knockback", [], {}],
@@ -1112,8 +1112,8 @@ const ABILITIES = [
 		["Invulnerável ao nascer", "spawn_invulnerability_duration", [], {"spawn_invulnerability_duration": 1.5}],
 	]],
 	["🚪 Ao entrar em campo", [
-		["Choque ao cair (Mago Elétrico)", "entrance_effect", ["entrance_effect_duration", "entrance_shockwave_radius"], {"entrance_effect": UnitData.OnHitEffect.STUN, "entrance_effect_duration": 0.5}],
-		["Fúria ao entrar", "entrance_rage_duration", ["entrance_rage_damage_mult", "entrance_rage_speed_mult"], {"entrance_rage_duration": 4.0}],
+		["Choque ao cair (Mago Elétrico)", "entrance_effect", ["entrance_effect_duration", "entrance_effect_strength", "entrance_shockwave_radius"], {"entrance_effect": UnitData.OnHitEffect.STUN, "entrance_effect_duration": 0.5}],
+		["Fúria ao entrar", "entrance_rage_duration", ["entrance_rage_damage_mult", "entrance_rage_speed_mult", "entrance_rage_attack_speed_mult"], {"entrance_rage_duration": 4.0}],
 		["Onda de choque ao entrar", "entrance_shockwave_damage", ["entrance_shockwave_radius"], {"entrance_shockwave_damage": 100, "entrance_shockwave_radius": 70.0}],
 		["Dano ao chegar", "deals_arrival_damage", ["arrival_damage", "arrival_damage_radius"], {"arrival_damage": 100, "arrival_damage_radius": 70.0}],
 		["Atordoado ao nascer", "initial_stun_duration", [], {"initial_stun_duration": 0.5}],
@@ -1125,7 +1125,7 @@ const ABILITIES = [
 	["💀 Ao morrer", [
 		["Explode ao morrer", "explodes_on_death", ["death_explosion_damage", "death_explosion_radius"], {"death_explosion_damage": 150, "death_explosion_radius": 70.0}],
 		["Efeito ao morrer (Golem de Gelo)", "death_effect", ["death_effect_duration", "death_effect_strength", "death_effect_radius"], {"death_effect": UnitData.OnHitEffect.SLOW}],
-		["Fúria ao morrer (Lenhador)", "death_rage_duration", ["death_effect_radius"], {"death_rage_duration": 4.0}],
+		["Fúria ao morrer (Lenhador)", "death_rage_duration", ["death_rage_damage_mult", "death_rage_speed_mult", "death_rage_attack_speed_mult", "death_rage_radius"], {"death_rage_duration": 4.0, "death_rage_radius": 90.0}],
 		["Invoca ao morrer", "spawns_on_death", ["death_spawn_scene", "death_spawn_count"], {"death_spawn_count": 2}],
 		["Dá recurso ao morrer", "grants_resource_on_death", ["death_resource_amount"], {}],
 	]],
@@ -1150,7 +1150,7 @@ const ABILITIES = [
 	["🏗 Construção e recurso", [
 		["Vida útil: a vida cai sozinha (construções do Clash)", "lifetime", [], {"lifetime": 30.0}],
 		["Construção que se esconde", "hides_underground", [], {}],
-		["Armadilha (construção): escondida até pisarem", "is_trap", ["trap_trigger_radius", "trap_damage", "trap_radius", "trap_effect", "trap_effect_duration"], {}],
+		["Armadilha (construção): escondida até pisarem", "is_trap", ["trap_trigger_radius", "trap_damage", "trap_radius", "trap_effect", "trap_effect_duration", "trap_effect_strength"], {}],
 		["Pulso: onda em volta de tempos em tempos", "pulses", ["pulse_interval", "pulse_damage", "pulse_radius", "pulse_effect", "pulse_effect_duration", "pulse_effect_strength"], {}],
 		["Rastro: deixa poças que machucam", "leaves_trail", ["trail_damage", "trail_duration", "trail_radius", "trail_slow"], {}],
 		["Cresce: mais dano quanto mais tempo viva", "grows_over_time", ["grow_interval", "grow_damage_step", "grow_max_mult"], {}],
@@ -1593,7 +1593,7 @@ func _tab_habilidades():
 	var q = _ab_search.to_lower()
 	_reactions_block(st)
 	for i in 3:
-		for k in ["trigger", "effect", "value", "radius", "duration", "chance", "cooldown", "scene"]:
+		for k in ["trigger", "effect", "value", "radius", "duration", "chance", "cooldown", "scene", "power"]:
 			used["r%d_%s" % [i + 1, k]] = true
 	for group in ABILITIES:
 		var on_list: Array = []
@@ -1721,6 +1721,10 @@ func _reactions_block(st: UnitData):
 			_field(st, [pre + "value", what, "float", [0.0, 2000.0, 5.0]])
 		if eff in [1, 2, 6, 7, 8, 9, 10, 11, 12, 18] or trg == 10:
 			_field(st, [pre + "radius", "Raio", "float", [10.0, 300.0, 5.0]])
+		if eff in [5, 6, 8, 16]:
+			var dflt = {5: 35, 6: 35, 8: 40, 16: 50}[eff]
+			var plabel = {5: "Força da fúria em %", 6: "Força da fúria em %", 8: "Quanto mais lento em %", 16: "Quanto mais rápido em %"}[eff]
+			_field(st, [pre + "power", "%s (0 = padrão %d%%)" % [plabel, dflt], "float", [0.0, 300.0, 5.0]])
 		if eff in [4, 5, 6, 7, 8, 9, 12, 14, 16, 20]:
 			_field(st, [pre + "duration", "Duração (s)", "float", [0.1, 20.0, 0.1]])
 		if eff == 13:

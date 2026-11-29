@@ -345,6 +345,8 @@ enum OnHitEffect {
 @export var entrance_rage_damage_mult: float = 1.5
 ## Multiplicador de velocidade durante a fúria de entrada.
 @export var entrance_rage_speed_mult: float = 1.3
+## Velocidade de ATAQUE durante a fúria de entrada (1 = normal, 1.3 = 30% mais rápido).
+@export var entrance_rage_attack_speed_mult: float = 1.0
 
 ## Onda de choque de entrada: causa dano em área ao redor de si mesma no
 ## instante em que nasce -- uma entrada agressiva/ofensiva, complementando
@@ -370,6 +372,9 @@ enum OnHitEffect {
 ## Multiplicador de dano enquanto estiver com vida baixa (só relevante se
 ## Low Hp Rage Threshold for maior que 0).
 @export var low_hp_rage_damage_mult: float = 1.5
+## Velocidade de andar e de ataque na fúria de vida baixa (1 = normal).
+@export var low_hp_rage_speed_mult: float = 1.0
+@export var low_hp_rage_attack_speed_mult: float = 1.0
 
 # ============================================================
 # PADRÕES DE ATAQUE ESPECIAIS
@@ -486,6 +491,7 @@ const REACT_EFFECTS = ["Nada", "Explosão (dano em volta)", "Cura aliados em vol
 @export var r1_chance: float = 1.0
 @export var r1_cooldown: float = 0.0
 @export var r1_scene: PackedScene
+@export var r1_power: float = 0.0     # força em % (0 = padrão do efeito)
 @export var r2_trigger: int = 0
 @export var r2_effect: int = 0
 @export var r2_value: float = 100.0
@@ -494,6 +500,7 @@ const REACT_EFFECTS = ["Nada", "Explosão (dano em volta)", "Cura aliados em vol
 @export var r2_chance: float = 1.0
 @export var r2_cooldown: float = 0.0
 @export var r2_scene: PackedScene
+@export var r2_power: float = 0.0     # força em % (0 = padrão do efeito)
 @export var r3_trigger: int = 0
 @export var r3_effect: int = 0
 @export var r3_value: float = 100.0
@@ -502,6 +509,7 @@ const REACT_EFFECTS = ["Nada", "Explosão (dano em volta)", "Cura aliados em vol
 @export var r3_chance: float = 1.0
 @export var r3_cooldown: float = 0.0
 @export var r3_scene: PackedScene
+@export var r3_power: float = 0.0     # força em % (0 = padrão do efeito)
 @export var collects_souls: bool = false
 @export var soul_radius: float = 140.0
 @export var souls_needed: int = 4
@@ -701,6 +709,7 @@ const REACT_EFFECTS = ["Nada", "Explosão (dano em volta)", "Cura aliados em vol
 @export var trap_radius: float = 80.0
 @export var trap_effect: OnHitEffect = OnHitEffect.NONE
 @export var trap_effect_duration: float = 1.5
+@export var trap_effect_strength: float = 0.5
 ## PISCA: de tempos em tempos se teleporta pra cima do alvo que está longe.
 @export var blinks: bool = false
 @export var blink_interval: float = 6.0
@@ -762,6 +771,8 @@ const REACT_EFFECTS = ["Nada", "Explosão (dano em volta)", "Cura aliados em vol
 ## CHOQUE AO ENTRAR (Mago Elétrico): a onda/dano de quando cai também aplica um efeito (atordoar...).
 @export var entrance_effect: OnHitEffect = OnHitEffect.NONE
 @export var entrance_effect_duration: float = 0.5
+## força do efeito de entrada (lento: 0.6 = anda a 60%; veneno: dano por tique)
+@export var entrance_effect_strength: float = 0.4
 ## EFEITO AO MORRER (Golem de Gelo, Lenhador): na morte aplica um efeito nos inimigos em volta
 ## e/ou deixa fúria nos aliados em volta.
 @export var death_effect: OnHitEffect = OnHitEffect.NONE
@@ -769,6 +780,11 @@ const REACT_EFFECTS = ["Nada", "Explosão (dano em volta)", "Cura aliados em vol
 @export var death_effect_strength: float = 0.35
 @export var death_effect_radius: float = 90.0
 @export var death_rage_duration: float = 0.0
+## força da FÚRIA AO MORRER (Lenhador): 1.35 = +35%. Raio 0 = o mesmo do efeito ao morrer
+@export var death_rage_damage_mult: float = 1.35
+@export var death_rage_speed_mult: float = 1.35
+@export var death_rage_attack_speed_mult: float = 1.35
+@export var death_rage_radius: float = 0.0
 ## VIDA ÚTIL (construções do Clash): a vida vai caindo sozinha até acabar nesse tempo (0 = não cai).
 @export var lifetime: float = 0.0
 ## ALCANCE MÍNIMO (Morteiro): não consegue acertar quem está mais perto que isso.

@@ -2341,6 +2341,30 @@ func _legacy_audit():
 		crashed_free += 1
 	_check("as 32 reações prontas rodam", crashed_free == cm.REACT_PRESETS.size() and cm.REACT_PRESETS.size() == 32, "%d de %d" % [crashed_free, cm.REACT_PRESETS.size()])
 
+	# LENHADOR com força ajustada: fúria ao morrer usa os números do Criador
+	await _wipe()
+	var ally_r = (await _put_card(_make({"hp": 99999, "move_speed": 0.0, "damage": 0}), P, mid + Vector2(30, 0)))[0]
+	var lumber = (await _put_card(_make({"hp": 500, "move_speed": 0.0, "damage": 0, "death_rage_duration": 4.0, "death_rage_radius": 90.0,
+		"death_rage_damage_mult": 2.0, "death_rage_speed_mult": 1.8, "death_rage_attack_speed_mult": 1.6}), P, mid))[0]
+	await get_tree().create_timer(0.2).timeout
+	lumber.take_damage(999999)
+	await get_tree().create_timer(0.2).timeout
+	_check("fúria ao morrer usa a força escolhida", is_instance_valid(ally_r) and absf(ally_r._rage_damage - 2.0) < 0.01 and absf(ally_r._rage_speed - 1.8) < 0.01 and absf(ally_r._rage_attack_speed - 1.6) < 0.01,
+		"dano %.2f vel %.2f atq %.2f" % [ally_r._rage_damage, ally_r._rage_speed, ally_r._rage_attack_speed] if is_instance_valid(ally_r) else "-")
+	# reação "fúria em si" com força 80%
+	await _wipe()
+	var rf = (await _put_card(_make({"hp": 1000, "move_speed": 0.0, "damage": 0, "r1_trigger": 3, "r1_effect": 5, "r1_power": 80.0, "r1_duration": 3.0}), P, mid))[0]
+	await get_tree().create_timer(0.2).timeout
+	rf.take_damage(50)
+	await get_tree().create_timer(0.2).timeout
+	_check("reação de fúria usa a força escolhida", absf(rf._rage_damage - 1.8) < 0.01, "%.2f" % rf._rage_damage)
+	# fúria de vida baixa também acelera
+	await _wipe()
+	var lh = (await _put_card(_make({"hp": 1000, "move_speed": 0.0, "low_hp_rage_threshold": 0.3, "low_hp_rage_speed_mult": 1.5, "low_hp_rage_attack_speed_mult": 2.0}), P, mid))[0]
+	var before_lh = lh._low_hp_mult(2.0)
+	lh.take_damage(800)
+	_check("fúria de vida baixa acelera só com pouca vida", before_lh == 1.0 and lh._low_hp_mult(2.0) == 2.0, "%s -> %s" % [before_lh, lh._low_hp_mult(2.0)])
+
 	# PRORROGAÇÃO: tempo acabou empatado em torres -> +1 minuto x2,5; a 1ª torre que cair decide
 	await _wipe()
 	battle.towers_destroyed[GameManager.Team.PLAYER] = 0
